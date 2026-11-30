@@ -114,15 +114,13 @@ Dernière mise à jour : 28 novembre 2026
 
 | Workload | Image | Données (PV local, nodeAffinity) | Servi par |
 |---|---|---|---|
-| `postgres-telemetry` | `postgres:17-alpine` | PV v2 `local-soludev-telemetry-postgres-v2` 20Gi, `/srv/nfs/soludev/postgres` (bases openobserve, phoenix, sonarqube) | phoenix, sonarqube, openobserve |
+| `postgres-telemetry` | `postgres:17-alpine` | PV v2 `local-soludev-telemetry-postgres-v2` 20Gi, `/srv/nfs/soludev/postgres` (bases openobserve, sonarqube) | sonarqube, openobserve |
 | `rustfs-soludev` (helm chart `rustfs/rustfs` 1.0.6) | `rustfs/rustfs:1.0.6` | PV v2 `local-soludev-rustfs-v2` 50Gi, `/srv/nfs/soludev/rustfs` (bucket `observability`) | openobserve S3 (ZO_S3_PROVIDER=s3) |
 
 > Budget 80/20 partagé : telemetry 8Gi/2800m + rustfs-soludev 6Gi/2000m.
 > 28 nov (après-midi) : **rétention OO portée de 10 à 45 jours**
 > (`ZO_COMPACT_DATA_RETENTION_DAYS=45`) — débit mesuré ~5,7 Go/jour →
-> 45j ≈ 260-500 Go, confortable sur ~945 Go libres. Phoenix : aucune
-> modification nécessaire, il ne purge jamais (historique complet
-> conservé dans sa base postgres, 1,4 Go à ce jour).
+> 45j ≈ 260-500 Go, confortable sur ~945 Go libres.
 > 28 nov : **postgres-telemetry migré par copie physique** (rsync pass-1 à
 > chaud 15 Go + delta à l'arrêt — users OpenObserve/dashboards/alerts
 > intégralement préservés) ; **rustfs-soludev repart sur bucket NEUF**
@@ -184,7 +182,7 @@ Server (hors k8s, docker Storage 30, mesh Tailscale only) :
 | `soludev` | **pgbouncer** | session mode :6432 → logto ; userlist auto-généré depuis OpenBao `soludev/pgbouncer` |
 | `soludev` | **postgres** + **postgres-telemetry** | instances k8s, PV local node-pinned (storage30 / storage30-c) |
 | `soludev` | **openbao** | secrets (ClusterSecretStore → ExternalSecrets 60s) |
-| `soludev` | **phoenix**, **sonarqube**, **openobserve** | DB → postgres-telemetry interne; openobserve S3 → rustfs-soludev interne (provider s3, path-style) |
+| `soludev` | **sonarqube**, **openobserve** | DB → postgres-telemetry interne; openobserve S3 → rustfs-soludev interne (provider s3, path-style) |
 | `soludev` | **rustfs-soludev** (helm chart rustfs 1.0.6) | observabilité ; creds OpenBao `soludev/rustfs` |
 | `soludev` | **nats** (helm chart 2.14.6, node-pinned storage10), cloudflared ×2, headlamp | infra |
 | `pickpro` | pickpro-api ×2, indexing ×2, notifications, front, landing, oauth2-proxy, cloudflared ×2 | DB → `pgvector.pickpro:5432` (node pg-pickpro), RustFS → `rustfs-pickpro-svc:9000` (node storage30-b), NATS → `nats.soludev:4222` (node storage10) |
@@ -198,7 +196,7 @@ Server (hors k8s, docker Storage 30, mesh Tailscale only) :
   `composables`
   (prune=true, interval 2 min, wait=true pour apps)
 - Helm-managed (install manuel via helm CLI, values versionnées dans
-  `config/prd/*`) : openbao, phoenix, sonarqube, openobserve, oauth2-proxy,
+  `config/prd/*`) : openbao, sonarqube, openobserve, oauth2-proxy,
   nats (**pinner --version**), **rustfs-soludev, rustfs-pickpro,
   rustfs-pickpro-dev, rustfs-composables** (chart `rustfs/rustfs`,
   repo `https://charts.rustfs.com`, **toujours pinner --version**)
@@ -220,15 +218,33 @@ Server (hors k8s, docker Storage 30, mesh Tailscale only) :
 | `soludev/rustfs` | creds root RustFS observabilité (`RUSTFS_ACCESS`/`RUSTFS_SECRET`) |
 | `soludev/nats` | password NATS (secret `nats-auth`, user `pickpro`) |
 | `composables/rustfs` | creds root RustFS composables (`RUSTFS_ACCESS`/`RUSTFS_SECRET`) |
-| `composables/{raganything,composable-agents}` | `DATABASE_URL` → `postgresql://raganything@pgvector.pickpro-dev.svc.cluster.local:5432/raganything` (mutualisation 28 nov) ; API keys OpenAI/Phoenix/Bricks inchangées |
+| `composables/{raganything,composable-agents}` | `DATABASE_URL` → `postgresql://raganything@pgvector.pickpro-dev.svc.cluster.local:5432/raganything` (mutualisation 28 nov) ; API keys OpenAI/Bricks inchangées |
 | `composables/{composable-ui,oauth2-proxy}` | inchangés |
 | `soludev/pgbouncer` | `@postgres.soludev.svc.cluster.local:5432` |
 | `soludev/logto` | pgbouncer.soludev.svc.cluster.local:6432 (inchangé) |
 | `soludev/openobserve` | `@postgres-telemetry.soludev...:5432` ; storage `rustfs-soludev-svc:9000` (creds via secret `rustfs-soludev`) ; clés `MINIO_*` obsolètes |
-| `soludev/{phoenix,sonarqube}` secrets | postgres-telemetry interne (host/jdbcUrl aussi dans values git) |
+| `soludev/sonarqube` secrets | postgres-telemetry interne (jdbcUrl aussi dans values git) |
 | `pickpro-docker-secret` (×3 ns) | dockerconfigjson `docker.io` user kaiohz — **le repo Docker Hub `kaiohz/pickpro` est privé** : tout pod d'une image `kaiohz/pickpro:*` sur un node sans cache DOIT avoir `imagePullSecrets` |
 
 ## Historique
+
+- **30 nov** : **réparation file_list OpenObserve post-migration (analytics landing cassés)**.
+  La migration du 27-28 nov avait conservé la méta postgres (copie physique)
+  mais un bucket S3 neuf : ~3,27 M lignes `file_list` référençaient des
+  parquets disparus (404 NoSuchKey en boucle, `20006 Search parquet file
+  not found`, `is_partial=true` sur toute requête traversant le 28 nov →
+  dashboards/analyses vides). **L'ingestion n'a jamais été cassée** (RUM
+  landing/front + logs k8s continus). Diagnose : dans OO 1.1.2 la requête
+  de recherche sur `file_list` ne filtre PAS `deleted=false` (vérifié par
+  log_statement postgres) — un flag ne suffit pas, il faut une suppression
+  physique. Fix : backup `file_list_backup_premigration_20261130`
+  (732 MB, base openobserve, à supprimer après ~2 semaines) puis
+  `DELETE FROM file_list WHERE date < '2026/11/28/05'` (cutover bucket
+  ~04h35 UTC le 28, heures 00-04 perdues avec l'ancien bucket) + restart
+  du pod OO (rebuild réplique sqlite locale, emptyDir, jamais de dumps S3
+  dans ce setup). Requêtes 7 jours redevenues `is_partial=false`, 0 erreur 404.
+  ⚠️ Leçon : les lignes `file_list` obsolètes doivent être **DELETE**, pas
+  `UPDATE deleted=true`.
 
 - **6 sept** : isolation télémétrie, Headscale → control-plane, pgbouncer devant logto, fixes photos/MinIO/throttling.
 - **7 sept** : données stateful → Docker sur les VPS Storage (7 conteneurs).

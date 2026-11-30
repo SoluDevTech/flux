@@ -1,4 +1,4 @@
-# PostgreSQL Telemetry (phoenix/sonarqube/openobserve) — stockage local sur storage30-c
+# PostgreSQL Telemetry (sonarqube/openobserve) — stockage local sur storage30-c
 # Data: /srv/nfs/soludev/postgres (PV v2 local-soludev-telemetry-postgres-v2,
 # Storage VPS 30 dedie 6 vCPU / 18 GB, partage avec rustfs-soludev)
 # Secret partagé: soludev/postgres (openbao) — même secret que postgres principal

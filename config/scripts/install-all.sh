@@ -7,7 +7,6 @@
 # - OpenBao (secrets management)
 # - OpenObserve (observability platform)
 # - OpenObserve Collector (metrics, logs, traces)
-# - Phoenix (AI observability platform)
 #
 # Usage: ./install-all.sh [OPTIONS] [STEPS...]
 #
@@ -42,7 +41,7 @@ OPENBAO_MANIFESTS_DIR="./dev/soludev/openbao"
 STEPS_TO_RUN=()
 
 # Available steps in order
-ALL_STEPS=("k3s" "flux" "openbao" "openobserve" "collector" "phoenix")
+ALL_STEPS=("k3s" "flux" "openbao" "openobserve" "collector")
 
 # Colors for output
 RED='\033[0;31m'
@@ -97,7 +96,6 @@ Orchestrates the installation of:
   3. OpenBao (secrets management)
   4. OpenObserve (observability platform)
   5. OpenObserve Collector (metrics, logs, traces)
-  6. Phoenix (AI observability platform)
 
 Usage: $0 [OPTIONS] [STEPS...]
 
@@ -107,7 +105,6 @@ STEPS:
   openbao       Install OpenBao
   openobserve   Install OpenObserve
   collector     Install OpenObserve Collector
-  phoenix       Install Phoenix AI Observability
 
   If no steps are specified, all steps are executed in order.
 
@@ -420,41 +417,6 @@ step_collector() {
     log_success "OpenObserve Collector installation completed"
 }
 
-step_phoenix() {
-    log_step "Phoenix AI Observability Installation"
-    
-    # Verify cluster is accessible
-    if ! cluster_accessible; then
-        log_error "Kubernetes cluster is not accessible"
-        exit 1
-    fi
-    
-    # Check if OpenBao is installed (required for secrets)
-    if ! kubectl get pods -n soludev -l app.kubernetes.io/name=openbao --no-headers 2>/dev/null | grep -q Running; then
-        log_warning "OpenBao doesn't appear to be running"
-        log_info "Phoenix requires secrets to be configured in OpenBao"
-        
-        if [[ "$INTERACTIVE" == true ]]; then
-            read -p "Continue anyway? (y/N): " -n 1 -r
-            echo
-            if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-                log_warning "Skipping Phoenix installation"
-                return 0
-            fi
-        fi
-    fi
-    
-    local phoenix_args=("install")
-    
-    if [[ "$VERBOSE" == true ]]; then
-        phoenix_args+=("-v")
-    fi
-    
-    run_script "install-phoenix.sh" "${phoenix_args[@]}"
-    
-    log_success "Phoenix installation completed"
-}
-
 # =============================================================================
 # PARSE ARGUMENTS
 # =============================================================================
@@ -512,7 +474,7 @@ parse_args() {
                 ;;
             
             # Steps
-            k3s|flux|openbao|openobserve|collector|phoenix)
+            k3s|flux|openbao|openobserve|collector)
                 STEPS_TO_RUN+=("$1")
                 shift
                 ;;
@@ -537,7 +499,7 @@ print_banner() {
     echo "  ║                                                           ║"
     echo "  ║           Complete Cluster Installation                   ║"
     echo "  ║                                                           ║"
-    echo "  ║   K3s → Flux → OpenBao → OpenObserve → Collector → Phoenix║"
+    echo "  ║   K3s → Flux → OpenBao → OpenObserve → Collector          ║"
     echo "  ║                                                           ║"
     echo "  ╚═══════════════════════════════════════════════════════════╝"
     echo -e "${NC}"
@@ -564,7 +526,6 @@ print_plan() {
             openbao)    description="OpenBao (Secrets management)" ;;
             openobserve) description="OpenObserve (Observability platform)" ;;
             collector)  description="OpenObserve Collector (Metrics/Logs/Traces)" ;;
-            phoenix)    description="Phoenix (AI Observability platform)" ;;
         esac
         
         echo -e "  ${step_num}. ${BOLD}${step}${NC} - $description"
@@ -633,9 +594,6 @@ print_summary() {
     echo "  # Check Collector status"
     echo "  kubectl get pods -n openobserve-collector"
     echo ""
-    echo "  # Check Phoenix status"
-    echo "  kubectl get pods -n soludev -l app.kubernetes.io/name=phoenix"
-    echo ""
     echo "  # Individual script status commands"
     echo "  $SCRIPT_DIR/setup-k3s.sh status"
     echo "  $SCRIPT_DIR/install-flux.sh status  # (if available)"
@@ -669,7 +627,6 @@ main() {
                     openbao)    step_openbao ;;
                     openobserve) step_openobserve ;;
                     collector)  step_collector ;;
-                    phoenix)    step_phoenix ;;
                 esac
             else
                 log_info "Skipping step: $step"

@@ -13,8 +13,8 @@ This documentation covers the complete setup of a K3s cluster with Flux for GitO
 - [Helm Installation](#helm-installation)
 - [Vault Installation](#vault-installation)
 - [RustFS Installation](#rustfs-installation)
-- [Phoenix Installation](#phoenix-installation)
 - [OpenObserve Installation](#openobserve-installation)
+- [LLM Tracing](#llm-tracing)
 - [Inference API Services](#inference-api-services)
 - [PickPro Application Setup](#pickpro-application-setup)
   - [OAuth2 Proxy](#1-oauth2-proxy-installation)
@@ -1203,548 +1203,38 @@ helm upgrade rustfs-<ns> rustfs/rustfs -n <ns> -f config/prd/rustfs/<ns>/values.
 - **ContainerCreating forever**: the PV directory does not exist / wrong owner on the node — redo section 3.
 - **helm "requires exclusive mode"**: set `mode.distributed.enabled: false` when installing standalone.
 - **DNS**: `nslookup rustfs-<ns>-svc.<ns>.svc.cluster.local`.
-## Phoenix Installation
 
-Phoenix is an open-source AI observability platform for LLM applications. This section covers deploying Phoenix in your K3s cluster with external PostgreSQL and secrets managed by OpenBao.
+## LLM Tracing
 
-### Prerequisites
+LLM call traces (OpenInference spans) are exported through the OpenTelemetry
+collector injected in every namespace and stored in OpenObserve, next to the
+logs and metrics. There is no dedicated LLM tracing platform to deploy: model
+pricing (per-model token rates) is configured directly in the OpenObserve UI
+(under Model Pricing) and applied retroactively at query time.
 
-- Running PostgreSQL instance in the cluster
-- OpenBao/Vault configured and unsealed
-- External Secrets Operator installed
-- Helm 3.x installed
+### Operate the injected collector
 
-### Important Notes
+The auto-instrumentation comes from the operator managed by
+`config/scripts/install-openobserve-collector.sh` (namespace
+`openobserve-collector`). Two overrides in
+`config/prd/openobserve/collector-values.yaml` are **mandatory** — without
+them traces break:
 
-**Chart Version Limitations:**
+- `gateway.replicas: 1` — with more gateway replicas, traces can be dropped
+  between the injected collector and OpenObserve.
+- `instrumentationPythonImage: .../autoinstrumentation-python:0.66b0-3` — the
+  operator default (`0.58b0`) crashes with `openinference-instrumentation-langchain`.
 
-- Phoenix Helm chart version 6.0.2 supports the `additionalEnv` parameter for injecting external env vars
-- The chart creates its own secret by default, but `createSecret: false` + `name` works to reference an existing secret
-- The `auth.secret` format changed to support `value` and `valueFrom` for referencing existing secrets
-- Secrets from the pre-existing K8s secret (`soludev-phoenix-secret`) are used when `value` is empty
+### Model Pricing precondition
 
-**Secret Requirements:**
+Costs are computed by OpenObserve at query time from its Model Pricing table.
+Before go-live, register the served models with the OpenRouter weighted
+effective prices (per million tokens), e.g. for `z-ai/glm-5.3-flash` (and its
+`:nitro` variant): input ≈ 0.046913, output ≈ 0.406181 — otherwise dashboards
+show a cost of 0.
 
-- `PHOENIX_SECRET`: Must be at least 32 characters long
-- `PHOENIX_ADMIN_SECRET`: Must be at least 32 characters long
-- Other secrets can be any length
-
-### 1. Prepare PostgreSQL Database
-
-Before installing Phoenix, create a dedicated database and user in your PostgreSQL instance.
-
-#### Connect to PostgreSQL
-
-```bash
-# Find your PostgreSQL pod
-kubectl get pods -n soludev | grep postgres
-
-# Connect to PostgreSQL
-kubectl exec -it -n soludev <postgres-pod-name> -- psql -U <postgres-user>
-```
-
-#### Create Database and User
-
-```sql
--- Create the phoenix user
-CREATE USER phoenix WITH PASSWORD 'your-secure-password';
-
--- Create the phoenix database
-CREATE DATABASE phoenix OWNER phoenix;
-
--- Grant permissions
-GRANT ALL PRIVILEGES ON DATABASE phoenix TO phoenix;
-
--- Verify
-\l  -- List databases
-\du -- List users
-```
-
-### 2. Create Secrets in OpenBao
-
-Phoenix requires several secrets to be stored in OpenBao. Create them with the following structure:
-
-#### Generate Strong Secrets
-
-```bash
-# Generate 32+ character secrets for PHOENIX_SECRET and PHOENIX_ADMIN_SECRET
-openssl rand -base64 32  # For PHOENIX_SECRET
-openssl rand -base64 32  # For PHOENIX_ADMIN_SECRET
-
-# Generate other secrets
-openssl rand -base64 16  # For PHOENIX_SMTP_PASSWORD (if using email)
-openssl rand -base64 16  # For PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD
-```
-
-#### Store Secrets in OpenBao
-
-Using the OpenBao CLI:
-
-```bash
-# Set your vault token
-export VAULT_TOKEN=<your-root-token>
-
-# Port forward to OpenBao (if needed)
-kubectl port-forward -n soludev svc/openbao 8200:8200 &
-
-# Store Phoenix secrets
-kubectl exec -n soludev openbao-0 -- env VAULT_TOKEN="$VAULT_TOKEN" \
-  bao kv put soludev/phoenix \
-  PHOENIX_SECRET="<your-32+-char-secret>" \
-  PHOENIX_ADMIN_SECRET="<your-32+-char-secret>" \
-  PHOENIX_POSTGRES_PASSWORD="<your-db-password>" \
-  PHOENIX_SMTP_PASSWORD="" \
-  PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD="<your-admin-password>"
-```
-
-**Using the OpenBao UI:**
-
-1. Port forward to OpenBao: `kubectl port-forward -n soludev svc/openbao 8200:8200`
-2. Access UI at `http://localhost:8200`
-3. Login with your root token
-4. Navigate to **Secrets** → **soludev/**
-5. Create a new secret named `phoenix`
-6. Add the following keys:
-   - `PHOENIX_SECRET` (32+ characters)
-   - `PHOENIX_ADMIN_SECRET` (32+ characters)
-   - `PHOENIX_POSTGRES_PASSWORD` (your database password)
-   - `PHOENIX_SMTP_PASSWORD` (empty string if not using email)
-   - `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD` (admin password)
-
-### 3. Configure ExternalSecret
-
-Create an ExternalSecret resource to sync secrets from OpenBao to Kubernetes:
-
-```yaml
-# dev/soludev/phoenix/external-secret.yaml
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: soludev-phoenix-external-secret
-  namespace: soludev
-spec:
-  refreshInterval: 60s
-  secretStoreRef:
-    name: openbao-backend
-    kind: ClusterSecretStore
-  target:
-    name: soludev-phoenix-secret
-    creationPolicy: Owner
-  dataFrom:
-  - extract:
-      key: soludev/phoenix
-```
-
-Apply the ExternalSecret (if not using Flux):
-
-```bash
-kubectl apply -f dev/soludev/phoenix/external-secret.yaml
-```
-
-**Verify Secret Synchronization:**
-
-```bash
-# Check ExternalSecret status
-kubectl get externalsecret -n soludev soludev-phoenix-external-secret
-
-# Verify all keys are synced
-kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data}' | jq -r 'keys[]'
-
-# Expected output:
-# PHOENIX_ADMIN_SECRET
-# PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD
-# PHOENIX_POSTGRES_PASSWORD
-# PHOENIX_SECRET
-# PHOENIX_SMTP_PASSWORD
-
-# Verify secret lengths (should be 32+ for PHOENIX_SECRET and PHOENIX_ADMIN_SECRET)
-kubectl get secret -n soludev soludev-phoenix-secret -o json | \
-  jq -r '.data | to_entries[] | "\(.key): \(.value | @base64d | length) chars"'
-```
-
-### 4. Create Phoenix Values Configuration
-
-Create a values file for Phoenix that references your PostgreSQL instance:
-
-```yaml
-# config/dev/phoenix/values.yaml
-postgresql:
-  enabled: false  # We're using external PostgreSQL
-
-database:
-  postgres:
-    host: "postgres"  # Short name works for same-namespace services
-    port: 5432
-    db: "phoenix"
-    user: "phoenix"
-    password: ""  # Will be provided via command-line during upgrade
-
-auth:
-  enableAuth: true  # Enable authentication
-
-persistence:
-  enabled: false  # Use PostgreSQL for persistence instead of SQLite
-
-ingress:
-  enabled: false  # Configure based on your needs
-
-server:
-  port: 6006
-```
-
-### 5. Install Phoenix with Helm
-
-Since the Helm chart doesn't support external secrets directly, we need to pass secrets at upgrade time.
-
-#### Initial Installation
-
-```bash
-# Create temporary values file with secrets from Kubernetes secret
-cat > /tmp/phoenix-secrets.yaml <<EOF
-database:
-  postgres:
-    password: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_POSTGRES_PASSWORD}' | base64 -d)"
-auth:
-  secret:
-    - key: "PHOENIX_SECRET"
-      value: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_SECRET}' | base64 -d)"
-    - key: "PHOENIX_ADMIN_SECRET"
-      value: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_ADMIN_SECRET}' | base64 -d)"
-    - key: "PHOENIX_POSTGRES_PASSWORD"
-      value: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_POSTGRES_PASSWORD}' | base64 -d)"
-    - key: "PHOENIX_SMTP_PASSWORD"
-      value: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_SMTP_PASSWORD}' | base64 -d)"
-    - key: "PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD"
-      value: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD}' | base64 -d)"
-EOF
-
-# Install Phoenix
-helm install phoenix oci://registry-1.docker.io/arizephoenix/phoenix-helm \
-  --version 6.0.2 \
-  -n soludev \
-  -f config/dev/phoenix/values.yaml \
-  -f /tmp/phoenix-secrets.yaml
-
-# Clean up temporary file
-rm /tmp/phoenix-secrets.yaml
-```
-
-#### Upgrading Phoenix
-
-When you need to upgrade Phoenix or update configuration:
-
-```bash
-# Create temporary values file with current secrets
-cat > /tmp/phoenix-secrets.yaml <<EOF
-database:
-  postgres:
-    password: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_POSTGRES_PASSWORD}' | base64 -d)"
-auth:
-  secret:
-    - key: "PHOENIX_SECRET"
-      value: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_SECRET}' | base64 -d)"
-    - key: "PHOENIX_ADMIN_SECRET"
-      value: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_ADMIN_SECRET}' | base64 -d)"
-    - key: "PHOENIX_POSTGRES_PASSWORD"
-      value: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_POSTGRES_PASSWORD}' | base64 -d)"
-    - key: "PHOENIX_SMTP_PASSWORD"
-      value: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_SMTP_PASSWORD}' | base64 -d)"
-    - key: "PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD"
-      value: "$(kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD}' | base64 -d)"
-EOF
-
-# Upgrade Phoenix
-helm upgrade phoenix oci://registry-1.docker.io/arizephoenix/phoenix-helm \
-  --version 6.0.2 \
-  -n soludev \
-  -f config/dev/phoenix/values.yaml \
-  -f /tmp/phoenix-secrets.yaml
-
-# Clean up
-rm /tmp/phoenix-secrets.yaml
-```
-
-### 6. Verify Phoenix Installation
-
-```bash
-# Check if Phoenix pod is running
-kubectl get pods -n soludev -l app=phoenix
-
-# Expected output:
-# NAME                       READY   STATUS    RESTARTS   AGE
-# phoenix-xxxxxxxxxx-xxxxx   1/1     Running   0          2m
-
-# Check Phoenix logs
-kubectl logs -n soludev -l app=phoenix --tail=50
-
-# Look for successful startup messages:
-# - "Application startup complete"
-# - "Uvicorn running on http://0.0.0.0:6006"
-# - Database connection: "postgresql://phoenix:***@postgres:5432/phoenix"
-```
-
-### 7. Access Phoenix
-
-#### Port Forward (Development)
-
-```bash
-kubectl port-forward -n soludev svc/phoenix-svc 6006:6006
-```
-
-Access Phoenix at: `http://localhost:6006`
-
-#### Get Admin Credentials
-
-```bash
-# Get admin password
-kubectl get secret -n soludev phoenix-secret \
-  -o jsonpath='{.data.PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD}' | base64 -d
-
-echo  # Print newline
-
-# Default username: admin
-```
-
-### 8. Configure Ingress (Optional)
-
-To expose Phoenix externally:
-
-```yaml
-# dev/soludev/phoenix/ingress.yaml
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: phoenix-ingress
-  namespace: soludev
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod  # If using cert-manager
-spec:
-  rules:
-    - host: phoenix.yourdomain.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: phoenix-svc
-                port:
-                  number: 6006
-  tls:
-    - hosts:
-        - phoenix.yourdomain.com
-      secretName: phoenix-tls
-```
-
-### 9. Troubleshooting Phoenix
-
-#### Common Issues
-
-**1. DNS Resolution Errors**
-
-```
-Error: [Errno -2] Name or service not known
-```
-
-**Solution:**
-
-- Verify PostgreSQL service exists: `kubectl get svc -n soludev postgres`
-- For same-namespace services, short hostname (`postgres`) should work
-- For different namespaces, use FQDN: `postgres.soludev.svc.cluster.local`
-- Test DNS from Phoenix pod: `kubectl exec -n soludev <phoenix-pod> -- nslookup postgres`
-
-**2. Password Authentication Failed**
-
-```
-FATAL: password authentication failed for user "phoenix"
-```
-
-**Solution:**
-
-- Verify database password in secret: `kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_POSTGRES_PASSWORD}' | base64 -d`
-- Check PostgreSQL user exists: `kubectl exec -it -n soludev <postgres-pod> -- psql -U logto -c "\du" | grep phoenix`
-- Verify password matches what you set in PostgreSQL
-- Ensure secrets are properly synced from OpenBao
-
-**3. Secret Validation Errors**
-
-```
-ValueError: Phoenix secret must be at least 32 characters long
-```
-
-**Solution:**
-
-- Check secret lengths: `kubectl get secret -n soludev soludev-phoenix-secret -o json | jq -r '.data | to_entries[] | "\(.key): \(.value | @base64d | length) chars"'`
-- Regenerate secrets in OpenBao with proper length (32+ chars)
-- Wait for ExternalSecret to sync (60s refresh interval)
-- Force sync: Restart External Secrets Operator pod
-
-**4. Chart Limitations**
-
-If you see that `additionalEnv` is not being applied:
-
-- Chart version 6.0.2 supports `additionalEnv` for injecting environment variables
-- Use `createSecret: false` with `auth.name` to reference an existing K8s secret
-- The `auth.secret` items now support `value` and `valueFrom` fields
-
-**5. Pod Stuck in CrashLoopBackOff**
-
-```bash
-# Check pod events
-kubectl describe pod -n soludev <phoenix-pod-name>
-
-# View detailed logs
-kubectl logs -n soludev <phoenix-pod-name> --previous
-
-# Common causes:
-# - Database connection issues
-# - Invalid secret values
-# - Database migration failures
-```
-
-**6. Database Connection Troubleshooting**
-
-```bash
-# Test PostgreSQL connectivity from Phoenix pod
-kubectl run -it --rm debug --image=postgres:16 --restart=Never -n soludev -- \
-  psql -h postgres -U phoenix -d phoenix -c "SELECT version();"
-
-# If connection fails:
-# - Verify PostgreSQL service is running
-# - Check PostgreSQL logs for authentication errors
-# - Ensure database and user exist
-# - Verify network policies allow traffic
-```
-
-### 10. Updating Secrets
-
-When you need to update Phoenix secrets:
-
-1. **Update secrets in OpenBao:**
-
-   ```bash
-   kubectl exec -n soludev openbao-0 -- env VAULT_TOKEN="$VAULT_TOKEN" \
-     bao kv patch soludev/phoenix \
-     PHOENIX_SECRET="<new-32+-char-secret>"
-   ```
-
-2. **Wait for ExternalSecret to sync** (60 seconds) or force sync:
-
-   ```bash
-   kubectl delete pod -n external-secrets-system -l app.kubernetes.io/name=external-secrets
-   ```
-
-3. **Verify secrets updated:**
-
-   ```bash
-   kubectl get secret -n soludev soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_SECRET}' | base64 -d
-   ```
-
-4. **Upgrade Phoenix** with new secrets using the upgrade command from step 5
-
-5. **Restart Phoenix pod** to apply changes:
-
-   ```bash
-   kubectl rollout restart deployment/phoenix -n soludev
-   ```
-
-### 11. Best Practices
-
-**Secret Management:**
-
-- ✅ Store all secrets in OpenBao, never in Git
-- ✅ Use strong, randomly generated secrets (32+ chars for main secrets)
-- ✅ Rotate secrets periodically
-- ✅ Use the temporary file method to avoid secrets in shell history
-- ✅ Delete temporary secret files immediately after use
-
-**Configuration:**
-
-- ✅ Use short hostnames for same-namespace services
-- ✅ Keep values.yaml in Git without any secret values
-- ✅ Document the secret structure in comments
-- ✅ Use `database.postgres.password: ""` as placeholder
-
-**Operations:**
-
-- ✅ Always verify secrets are synced before upgrading
-- ✅ Check pod logs after deployment
-- ✅ Monitor database connections
-- ✅ Set up proper monitoring and alerting
-
-**Security:**
-
-- ✅ Enable authentication (`auth.enableAuth: true`)
-- ✅ Use TLS for ingress in production
-- ✅ Restrict network access using NetworkPolicies
-- ✅ Regular security updates (upgrade Phoenix chart versions)
-
-### 12. Alternative Installation Methods
-
-#### Using a Shell Script
-
-For easier management, create a deployment script:
-
-```bash
-#!/bin/bash
-# deploy-phoenix.sh
-
-set -e
-
-NAMESPACE="soludev"
-RELEASE="phoenix"
-CHART_VERSION="6.0.2"
-
-echo "Creating temporary values file with secrets..."
-cat > /tmp/phoenix-secrets.yaml <<EOF
-database:
-  postgres:
-    password: "$(kubectl get secret -n ${NAMESPACE} soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_POSTGRES_PASSWORD}' | base64 -d)"
-auth:
-  secret:
-    - key: "PHOENIX_SECRET"
-      value: "$(kubectl get secret -n ${NAMESPACE} soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_SECRET}' | base64 -d)"
-    - key: "PHOENIX_ADMIN_SECRET"
-      value: "$(kubectl get secret -n ${NAMESPACE} soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_ADMIN_SECRET}' | base64 -d)"
-    - key: "PHOENIX_POSTGRES_PASSWORD"
-      value: "$(kubectl get secret -n ${NAMESPACE} soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_POSTGRES_PASSWORD}' | base64 -d)"
-    - key: "PHOENIX_SMTP_PASSWORD"
-      value: "$(kubectl get secret -n ${NAMESPACE} soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_SMTP_PASSWORD}' | base64 -d)"
-    - key: "PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD"
-      value: "$(kubectl get secret -n ${NAMESPACE} soludev-phoenix-secret -o jsonpath='{.data.PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD}' | base64 -d)"
-EOF
-
-echo "Upgrading Phoenix release..."
-helm upgrade ${RELEASE} oci://registry-1.docker.io/arizephoenix/phoenix-helm \
-  --version ${CHART_VERSION} \
-  -n ${NAMESPACE} \
-  --install \
-  -f config/dev/phoenix/values.yaml \
-  -f /tmp/phoenix-secrets.yaml
-
-echo "Cleaning up temporary file..."
-rm /tmp/phoenix-secrets.yaml
-
-echo "Phoenix deployment complete!"
-echo "Check status with: kubectl get pods -n ${NAMESPACE} -l app=phoenix"
-```
-
-Make it executable and use:
-
-```bash
-chmod +x deploy-phoenix.sh
-./deploy-phoenix.sh
-```
-
-### 13. Future Improvements
-
-**Watch for chart updates** that may add:
-
-- Direct `valueFrom.secretKeyRef` support in `auth.secret` items to eliminate temporary secret files entirely
-- Native integration with External Secrets Operator (auto-detect existing secrets)
-- Improved schema migration handling for major version upgrades
-
-Chart 6.0.2 already supports `additionalEnv`, `createSecret: false` with `auth.name`, and the new `auth.secret` format with `value`/`valueFrom` fields.
+For the OpenObserve installation itself, see
+[OpenObserve Installation](#openobserve-installation).
 
 ## OpenObserve Installation
 
@@ -3373,7 +2863,7 @@ You would need to either:
 **Symptômes :**
 - Après un reboot/crash du cluster, les pods ne se créent plus
 - Les ReplicaSets affichent `Error creating: Timeout: request did not complete within requested timeout - context deadline exceeded`
-- Plusieurs déploiements critiques sont à 0/1 (CoreDNS, Flux, Phoenix, etc.)
+- Plusieurs déploiements critiques sont à 0/1 (CoreDNS, Flux, etc.)
 
 **Cause root :**
 Le mutating webhook de l'opérateur OpenTelemetry (`mpod.kb.io`) intercepte **tous les CREATE de pods**. Après un crash :
@@ -4474,7 +3964,7 @@ kubectl exec -n soludev openbao-0 -- bao status | grep Sealed       # doit affic
 # (relancer le script de diagnostic ci-dessus)
 ```
 
-**Résultats observés (2 sept 2026):** 15 pods pollués nettoyés sur le nouveau worker (cloudflared pickpro, coredns, openbao-0, unispace/postgres, cert-manager ×2, metrics-server, local-path, svclb, collector, phoenix, opencode, soludev-landing ×2) → pickpro.io repassé de 502 à **200 en 0.8s**.
+**Résultats observés (2 sept 2026):** 15 pods pollués nettoyés sur le nouveau worker (cloudflared pickpro, coredns, openbao-0, unispace/postgres, cert-manager ×2, metrics-server, local-path, svclb, collector, opencode, soludev-landing ×2) → pickpro.io repassé de 502 à **200 en 0.8s**.
 
 **Solution définitive (toujours en suspens):**
 - Changer `base_domain` dans `/etc/headscale/config.yaml` (37.60.225.137) de `solu.dev` vers un domaine **interne** (`ts.internal`) — tant que le wildcard public `*.solu.dev` existe, tout resolv.conf pollué par Tailscale détourne le DNS des pods vers le parking
@@ -4519,8 +4009,8 @@ Enquête sur la lenteur pickpro (600-900ms par endpoint en burst). Éliminations
 | Postgres soludev (partagé) | **Coupable (CPU throttle)** | 16162 périodes throttled à 1 CPU |
 | Logto lui-même | **Victime, pas coupable** | Son lookup user = 475ms-3.7s alors que l'appel HTTP isolé fait ~100ms |
 
-**Cause racine (Logto lent):** un seul Postgres `soludev` hébergeait 4 workloads incompatibles —
-phoenix (1 GB, 12 GB/h de lectures NFS), openobserve (521 MB, écriture continue), sonarqube, logto.
+**Cause racine (Logto lent):** un seul Postgres `soludev` hébergeait 3 workloads incompatibles —
+openobserve (521 MB, écriture continue), sonarqube, logto.
 22 GB de WAL/h → churn des 512MB shared_buffers + checkpoint storms → chaque lookup logto paie des
 cache miss NFS (parse 69-374ms pour une PK !). Le NFS n'est coupable que via le **taux de cache miss** :
 pickpro-dev (11MB) ne miss jamais, le shared postgres (1.75 GB churné) miss en permanence.
@@ -4533,7 +4023,7 @@ pickpro-dev (11MB) ne miss jamais, le shared postgres (1.75 GB churné) miss en 
 
 ### Isolation télémétrie: postgres-telemetry + minio sur Storage VPS 10
 
-Un **nouveau Postgres dédié** (`prd/soludev/postgres-telemetry/`) héberge phoenix, openobserve et
+Un **nouveau Postgres dédié** (`prd/soludev/postgres-telemetry/`) héberge openobserve et
 sonarqube. Son storage pointe vers le **NFS du Storage VPS 10** (`100.64.0.5`, exports déjà existants)
 — le problème n'était pas le NFS lui-même mais le **partage d'instance** (shared_buffers/WAL/checkpoints).
 
@@ -4542,12 +4032,11 @@ Postgres v17 + crash recovery propre au boot (`database system was shut down at 
 Cohérence assurée : la metadata postgres (Sep 1) ↔ les objets minio (Sep 1) forment un snapshot homogène.
 
 Bascules effectuées :
-- Phoenix: configmap `phoenix-configmap` → `PHOENIX_POSTGRES_HOST=postgres-telemetry` + values.yaml aligné
 - OpenObserve: OpenBao `soludev/openobserve` → `ZO_META_POSTGRES_DSN` + restart pod
 - SonarQube: configmap `sonarqube-sonarqube-jdbc-config` → `SONAR_JDBC_URL` + values.yaml aligné
 - minio-soludev (stockage objet openobserve, bucket `observability`): PV `nfs-soludev-minio`
   100.64.0.7 → 100.64.0.5 (PV immuable → scale 0, delete PV+PVC, Flux recrée, scale 1)
-- Nettoyage: DROP des bases phoenix/openobserve/sonarqube sur l'instance principale, DROP logto sur telemetry
+- Nettoyage: DROP des bases openobserve/sonarqube sur l'instance principale, DROP logto sur telemetry
 
 ### Migration Headscale: vmi3322106 → control plane (Option B, re-auth complète)
 
@@ -4873,7 +4362,7 @@ Elle apporte: (1) fsync 3x plus rapide en écriture (fdatasync 0.65ms vs
 | Storage 30 (100.64.0.7) | pgvector-pickpro-**prod** | 5433 | api + indexing + notifications prod |
 | Storage 30 | pgvector-pickpro-**dev** | 5434 | api + indexing + notifications dev |
 | Storage 30 | postgres-soludev (**logto**) | 5435 | logto via pgbouncer (k8s) |
-| Storage 10 (100.64.0.5) | postgres-telemetry | 5436 | phoenix + sonarqube + openobserve |
+| Storage 10 (100.64.0.5) | postgres-telemetry | 5436 | sonarqube + openobserve |
 | Storage 30 | minio-pickpro-**prod** | 9030 | api + indexing prod |
 | Storage 30 | minio-pickpro-**dev** | 9031 | api + indexing dev |
 | Storage 10 | minio-soludev | 9032 | openobserve S3 |
@@ -4887,7 +4376,6 @@ Elle apporte: (1) fsync 3x plus rapide en écriture (fdatasync 0.65ms vs
 | pickpro PROD api/indexing/notifications | OpenBao `pickpro/{api,indexing,notifications}` DATABASE_URL (+ ALEMBIC_ sur api) | `@100.64.0.7:5433` |
 | pickpro PROD MINIO_HOST | configmaps Flux | `100.64.0.7:9030` |
 | logto | inchangé (via pgbouncer k8s:6432) | pgbouncer [databases] → `host=100.64.0.7 port=5435` |
-| phoenix | configmap (helm values patchés) | `PHOENIX_POSTGRES_HOST=100.64.0.5`, port 5436 |
 | sonarqube | configmap jdbc (helm values patchés) | `jdbc:postgresql://100.64.0.5:5436/sonarqube` |
 | openobserve | OpenBao `soludev/openobserve` ZO_META_POSTGRES_DSN + ZO_S3_SERVER_URL (statefulset) | `@100.64.0.5:5436/openobserve` + `http://100.64.0.5:9032` |
 
@@ -4897,7 +4385,7 @@ Elle apporte: (1) fsync 3x plus rapide en écriture (fdatasync 0.65ms vs
    est annulé à la reconcile suivante (2 min). TOUJOURS `git rm` le
    deployment du repo (prune Flux) pour un arrêt définitif.
 2. **Configmaps ne se rechargent pas seules**: après édition du
-   configmap (pgbouncer.ini, phoenix host...), restart du pod requis.
+   configmap (pgbouncer.ini, jdbc url...), restart du pod requis.
 3. **L'ini pgbouncer [databases] est codé en dur** dans le configmap —
    l'entrypoint edoburu ne le régénère pas (fichier existant). Chaque
    déplacement du postgres cible = éditer le configmap + restart.
@@ -4977,7 +4465,7 @@ couche *stockage*, pas workload k8s : le taint ne la concerne pas.
 | `soludev/pgbouncer` DATABASE_URLS | `@100.64.0.7:5435` | `@postgres.soludev.svc.cluster.local:5432` |
 | `soludev/openobserve` ZO_META_POSTGRES_DSN | `@100.64.0.5:5436` | `@postgres-telemetry.soludev.svc.cluster.local:5432` |
 | configmaps pickpro MINIO_HOST | `100.64.0.7:9030/9031` | `minio-pickpro[.dev].*.svc.cluster.local:9000` |
-| sonarqube jdbcUrl + phoenix host (values git) | `100.64.0.5:5436` | `postgres-telemetry.soludev.svc.cluster.local:5432` |
+| sonarqube jdbcUrl (values git) | `100.64.0.5:5436` | `postgres-telemetry.soludev.svc.cluster.local:5432` |
 | openobserve ZO_S3_SERVER_URL | docker `100.64.0.5:9032` | `http://minio-soludev.soludev.svc.cluster.local:9000` |
 | logto REDIS_URL + VALKEY_HOST ×6 | `100.64.0.7:6379` | `valkey.<ns>.svc.cluster.local:6379` (migration k8s 25 nov 2026) |
 
@@ -4995,9 +4483,6 @@ helm upgrade --install minio-pickpro minio/minio -n pickpro \
   -f config/prd/minio/pickpro/values.yaml
 helm upgrade sonarqube sonarqube/sonarqube -n soludev \
   -f config/prd/sonarqube/values.yaml --reuse-values
-helm upgrade phoenix oci://registry-1.docker.io/arizephoenix/phoenix-helm \
-  --version 14.0.1 -n soludev -f config/prd/phoenix/values.yaml \
-  --reuse-values --force-conflicts
 helm upgrade openobserve openobserve/openobserve-standalone -n soludev \
   -f config/prd/openobserve/values.yaml
 ```

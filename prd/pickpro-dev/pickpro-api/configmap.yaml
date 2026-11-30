@@ -28,7 +28,7 @@ data:
   CRAWLER_GITHUB_MAX_REPOS_PER_THREAD: "24"
   CRAWLER_MAX_CHARS_PER_THREAD: "400000"
   # Vars process (libs, pas pydantic) : notice crawl4ai sans cloud + cap OTel
-  # (sinon l'OTel cappe a 128 attributs et les traces Phoenix sont tronquees).
+  # (sinon l'OTel cappe a 128 attributs et les spans LLM sont tronquees).
   CRAWL4AI_NO_CLOUD_NOTICE: "1"
   OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT: "512"
   DEEP_AGENT_MODEL: z-ai/glm-5.3-flash:nitro
@@ -48,7 +48,6 @@ data:
   SEARCH_AGENT_MODEL: z-ai/glm-5.3-flash:nitro
   SEARCH_AGENT_REASONING_EFFORT: low
   OPEN_ROUTER_API_URL: https://openrouter.ai/api/v1
-  PHOENIX_HOST: http://phoenix-svc.soludev.svc.cluster.local:6006
   MINIO_HOST: rustfs-pickpro-dev-svc.pickpro-dev.svc.cluster.local:9000
   MINIO_ACCESS: pickpro-dev-rustfs
   MINIO_BUCKET: cvs

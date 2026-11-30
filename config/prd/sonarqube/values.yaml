@@ -9,7 +9,7 @@ monitoringPasscode: "SoludevSonar2026Monitoring"
 postgresql:
   enabled: false
 
-# Connexion au postgres telemetry dédié (phoenix/openobserve/sonarqube)
+# Connexion au postgres telemetry dédié (openobserve/sonarqube)
 jdbcOverwrite:
   enabled: true
   jdbcUrl: "jdbc:postgresql://postgres-telemetry.soludev.svc.cluster.local:5432/sonarqube"
