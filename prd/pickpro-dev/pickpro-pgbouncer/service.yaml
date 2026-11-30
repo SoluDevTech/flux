@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pgbouncer
+  namespace: pickpro-dev
+  labels:
+    app: pickpro-pgbouncer
+spec:
+  selector:
+    app: pickpro-pgbouncer
+  ports:
+    - name: pgbouncer
+      port: 6432
+      targetPort: 6432
+      protocol: TCP

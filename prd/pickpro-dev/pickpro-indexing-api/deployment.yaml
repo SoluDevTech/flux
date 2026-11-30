@@ -6,7 +6,7 @@ metadata:
   labels:
     app: pickpro-indexing-api
 spec:
-  replicas: 1
+  replicas: 6
   selector:
     matchLabels:
       app: pickpro-indexing-api
@@ -48,7 +48,7 @@ spec:
           resources:
             requests:
               memory: "2Gi"
-              cpu: "1500m"
+              cpu: "750m"
             limits:
               memory: "4Gi"
               cpu: "2000m"
