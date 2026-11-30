@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pickpro-pgbouncer
+  namespace: pickpro
+  labels:
+    app: pickpro-pgbouncer
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: pickpro-pgbouncer
+  template:
+    metadata:
+      labels:
+        app: pickpro-pgbouncer
+        app.kubernetes.io/part-of: soludev-workload
+    spec:
+      volumes:
+        - name: config
+          configMap:
+            name: pickpro-pgbouncer-configmap
+      containers:
+        - name: pgbouncer
+          image: edoburu/pgbouncer:v1.25.2-p0
+          # L'entrypoint edoburu parse DATABASE_URLS (URLs séparées par des
+          # virgules, depuis KV OpenBao pickpro/pgbouncer) et génère
+          # userlist.txt (password en clair si AUTH_TYPE=scram-sha-256).
+          # Le configmap fournit le pgbouncer.ini (transaction mode).
+          env:
+            - name: DATABASE_URLS
+              valueFrom:
+                secretKeyRef:
+                  name: pickpro-pgbouncer-secret
+                  key: DATABASE_URLS
+            - name: AUTH_TYPE
+              value: "scram-sha-256"
+          ports:
+            - containerPort: 6432
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pgbouncer/pgbouncer.ini
+              subPath: pgbouncer.ini
+              readOnly: true
+          readinessProbe:
+            tcpSocket:
+              port: 6432
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 6432
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
