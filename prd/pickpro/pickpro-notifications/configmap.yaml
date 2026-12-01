@@ -20,6 +20,7 @@ data:
   NATS_RECONNECT_WAIT: "2"
   NATS_ACK_POLICY: "explicit"
   NATS_ACK_WAIT: "120"
+  NATS_MAX_DELIVER: "10"
   NATS_RETENTION: "work_queue"
   # Valkey
   VALKEY_HOST: valkey.pickpro.svc.cluster.local
