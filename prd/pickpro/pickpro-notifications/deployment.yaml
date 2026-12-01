@@ -25,7 +25,7 @@ spec:
               app.kubernetes.io/part-of: soludev-workload
       containers:
         - name: pickpro-notifications
-          image: kaiohz/pickpro:pickpro-notifications-3fdde3cdfffbf6b65d065b8952ff7cc876bfdf3e
+          image: kaiohz/pickpro:pickpro-notifications-d9bb9aae41223372834fdaa361d69d04b5dce456
           ports:
             - containerPort: 8000
           env:
