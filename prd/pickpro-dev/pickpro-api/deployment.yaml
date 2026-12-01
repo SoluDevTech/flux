@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: pickpro-api
-          image: kaiohz/pickpro:pickpro-back-569d3fc918fa84b2907d7c25a1c630e8c16c17a2
+          image: kaiohz/pickpro:pickpro-back-d218141650e341ec63858f2bced1354e0871c5bc
           ports:
             - containerPort: 8000
           env:
