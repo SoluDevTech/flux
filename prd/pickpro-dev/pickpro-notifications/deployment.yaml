@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: pickpro-notifications
-          image: kaiohz/pickpro:pickpro-notifications-831e19f5620563e0e6484a21939149b1e5ee4d90
+          image: kaiohz/pickpro:pickpro-notifications-c65851e138d219f9b252688275a0b3c42a28ab82
           ports:
             - containerPort: 8000
           env:
