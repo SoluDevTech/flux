@@ -8,7 +8,7 @@ data:
   EXTRACTION_MODEL: z-ai/glm-5.3-flash:nitro
   EMBEDDING_CLIENT: openai/text-embedding-3-large
   TEMPERATURE: "0.0"
-  OPEN_ROUTER_API_URL: https://openrouter.ai/api/v1
+  OPEN_ROUTER_API_URL: https://eu.openrouter.ai/api/v1
   SQL_DEBUG: "True"
   MAX_WORKERS: "5"
   MINIO_HOST: rustfs-pickpro-svc.pickpro.svc.cluster.local:9000
