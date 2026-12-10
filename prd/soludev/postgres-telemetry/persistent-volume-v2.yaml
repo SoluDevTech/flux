@@ -1,4 +1,4 @@
-# PostgreSQL Telemetry v2 (phoenix/sonarqube/openobserve) — storage30-c
+# PostgreSQL Telemetry v2 (sonarqube/openobserve) — storage30-c
 # Data: /srv/nfs/soludev/postgres (node vmi3794484, 100.64.0.11, Storage VPS 30)
 # Migration nov 2026 : l'observabilite quitte storage10 (2 vCPU/4 GB) pour
 # storage30-c. La v1 (local-soludev-telemetry-postgres, storage10) reste en

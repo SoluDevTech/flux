@@ -11,8 +11,7 @@ data:
   EXTRACTION_MODEL: z-ai/glm-5.3-flash:nitro
   MAX_WORKERS: "2"
   MINIO_HOST: rustfs-pickpro-dev-svc.pickpro-dev.svc.cluster.local:9000
-  OPEN_ROUTER_API_URL: https://openrouter.ai/api/v1
-  PHOENIX_HOST: http://phoenix-svc.soludev.svc.cluster.local:6006
+  OPEN_ROUTER_API_URL: https://eu.openrouter.ai/api/v1
   OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT: "512"
   RECALL_AI_REGION: eu-central-1
   SUMMARY_MODEL: anthropic/claude-haiku-4.5:nitro

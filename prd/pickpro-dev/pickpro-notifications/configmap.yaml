@@ -20,6 +20,7 @@ data:
   NATS_RECONNECT_WAIT: "2"
   NATS_ACK_POLICY: "explicit"
   NATS_ACK_WAIT: "120"
+  NATS_MAX_DELIVER: "10"
   NATS_RETENTION: "work_queue"
   # Valkey
   VALKEY_HOST: valkey.pickpro-dev.svc.cluster.local
@@ -35,6 +36,9 @@ data:
   SMTP_PORT: "587"
   SMTP_FROM_EMAIL: soludevtech@gmail.com
   SMTP_USE_TLS: "true"
+  # false = no notification emails at all: in-app notifications kept, NATS
+  # messages acked (no redelivery loop)
+  EMAIL_SENDING_ENABLED: "true"
   APP_BASE_URL: https://pickpro.soludev.tech
   # Logto
   LOGTO_URL: http://logto.soludev.svc.cluster.local:3001

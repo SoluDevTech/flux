@@ -28,7 +28,7 @@ data:
   CRAWLER_GITHUB_MAX_REPOS_PER_THREAD: "24"
   CRAWLER_MAX_CHARS_PER_THREAD: "400000"
   # Vars process (libs, pas pydantic) : notice crawl4ai sans cloud + cap OTel
-  # (sinon l'OTel cappe a 128 attributs et les traces Phoenix sont tronquees).
+  # (sinon l'OTel cappe a 128 attributs et les spans LLM sont tronquees).
   CRAWL4AI_NO_CLOUD_NOTICE: "1"
   OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT: "512"
   DEEP_AGENT_MODEL: z-ai/glm-5.3-flash:nitro
@@ -45,8 +45,7 @@ data:
   SEARCH_AGENT_REASONING_EFFORT: low
   SCORER_CHUNK_SIZE: "10"
   SCORER_MAX_CONCURRENT: "5"
-  OPEN_ROUTER_API_URL: https://openrouter.ai/api/v1
-  PHOENIX_HOST: http://phoenix-svc.soludev.svc.cluster.local:6006
+  OPEN_ROUTER_API_URL: https://eu.openrouter.ai/api/v1
   MINIO_HOST: rustfs-pickpro-svc.pickpro.svc.cluster.local:9000
   MINIO_ACCESS: pickpro-rustfs
   MINIO_BUCKET: cvs
@@ -89,3 +88,7 @@ data:
   VALKEY_PORT: "6379"
   VALKEY_DB: "0"
   VALKEY_KEY_PREFIX: pickpro:back
+  STRIPE_PRICE_IDS: '{"essentiel_month": "price_1UkbKxGhcmd2nVTb1MbULOIE", "essentiel_year": "price_1UkbKyGhcmd2nVTbkAsTDxJf", "pro_month": "price_1UkbKzGhcmd2nVTbDx19SgTr", "pro_year": "price_1UkbL0Ghcmd2nVTbqe7MkIjz", "scale_month": "price_1UkbL1Ghcmd2nVTbQawtKUM4", "scale_year": "price_1UkbL2Ghcmd2nVTbSj3a4f19"}'
+  STRIPE_CREDIT_PACK_PRICE_ID: price_1UkbL3Ghcmd2nVTbh1FgehhU
+  STRIPE_INTERVIEW_PACK_PRICE_IDS: '{"essentiel": "price_1Ukx6dGhcmd2nVTbkyrnNYFC", "pro": "price_1Ukx6fGhcmd2nVTbWrApSdyj", "scale": "price_1Ukx6hGhcmd2nVTbBB0ykcsE"}'
+  STRIPE_RETURN_URL: https://app.pickorp.ai/company?billing=success

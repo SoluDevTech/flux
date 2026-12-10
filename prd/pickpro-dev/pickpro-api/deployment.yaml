@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: pickpro-api
-          image: kaiohz/pickpro:pickpro-back-e8a1942382d743bd5904f11f091b8800996120b7
+          image: kaiohz/pickpro:pickpro-back-50a065b2d73933b30ce50b434f523976b31f2b7e
           ports:
             - containerPort: 8000
           env:
@@ -44,7 +44,7 @@ spec:
           resources:
             requests:
               memory: "1Gi"
-              cpu: "1000m"
+              cpu: "250m"
             limits:
               memory: "3Gi"
               cpu: "2000m"

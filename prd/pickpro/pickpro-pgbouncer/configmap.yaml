@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pickpro-pgbouncer-configmap
+  namespace: pickpro
+  labels:
+    app: pickpro-pgbouncer
+data:
+  pgbouncer.ini: |
+    [databases]
+    pickpro = host=pgvector.pickpro.svc.cluster.local port=5432 dbname=pickpro
+
+    [pgbouncer]
+    listen_addr = 0.0.0.0
+    listen_port = 6432
+    auth_type = scram-sha-256
+    auth_file = /etc/pgbouncer/userlist.txt
+
+    ; transaction mode: multiplexe les pools clients (20+10 par pod API x8
+    ; replicas + indexing x6) sur ~25 backends PG reels. Requis: les GUCs
+    ; RLS pickpro (set_config(..., true) / SET LOCAL) sont transaction-
+    ; scopes, donc compatibles. max_prepared_statements gere les prepared
+    ; statements asyncpg/SQLAlchemy (cache client defaut 100).
+    pool_mode = transaction
+    max_prepared_statements = 200
+    max_client_conn = 300
+    default_pool_size = 20
+    reserve_pool_size = 5
+    reserve_pool_timeout = 3
+    server_idle_timeout = 60
+
+    ; asyncpg/SQLAlchemy n'envoient pas de startup params exotiques
+    ignore_startup_parameters = extra_float_digits,options
+
+    log_connections = 0
+    log_disconnections = 0
+    verbose = 0

@@ -6,7 +6,7 @@ metadata:
   labels:
     app: pickpro-indexing-api
 spec:
-  replicas: 2
+  replicas: 6
   selector:
     matchLabels:
       app: pickpro-indexing-api
@@ -25,7 +25,7 @@ spec:
               app.kubernetes.io/part-of: soludev-workload
       containers:
         - name: pickpro-indexing-api
-          image: kaiohz/pickpro:pickpro-indexing-api-9cdc47b6d58a27b03bc9cc0f22ea7518729f01b9
+          image: kaiohz/pickpro:pickpro-indexing-api-fe1b15f4c0c8f1a4034605e1793a6c40b5c12ed3
           ports:
             - containerPort: 8000
           env:
@@ -55,7 +55,7 @@ spec:
           resources:
             requests:
               memory: "2Gi"
-              cpu: "1500m"
+              cpu: "750m"
             limits:
               memory: "4Gi"
               cpu: "2000m"
