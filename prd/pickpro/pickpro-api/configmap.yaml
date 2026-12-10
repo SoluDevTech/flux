@@ -88,4 +88,7 @@ data:
   VALKEY_PORT: "6379"
   VALKEY_DB: "0"
   VALKEY_KEY_PREFIX: pickpro:back
+  STRIPE_PRICE_IDS: '{"essentiel_month": "price_1UkbKxGhcmd2nVTb1MbULOIE", "essentiel_year": "price_1UkbKyGhcmd2nVTbkAsTDxJf", "pro_month": "price_1UkbKzGhcmd2nVTbDx19SgTr", "pro_year": "price_1UkbL0Ghcmd2nVTbqe7MkIjz", "scale_month": "price_1UkbL1Ghcmd2nVTbQawtKUM4", "scale_year": "price_1UkbL2Ghcmd2nVTbSj3a4f19"}'
+  STRIPE_CREDIT_PACK_PRICE_ID: price_1UkbL3Ghcmd2nVTbh1FgehhU
+  STRIPE_INTERVIEW_PACK_PRICE_IDS: '{"essentiel": "price_1Ukx6dGhcmd2nVTbkyrnNYFC", "pro": "price_1Ukx6fGhcmd2nVTbWrApSdyj", "scale": "price_1Ukx6hGhcmd2nVTbBB0ykcsE"}'
   STRIPE_RETURN_URL: https://app.pickorp.ai/company?billing=success
