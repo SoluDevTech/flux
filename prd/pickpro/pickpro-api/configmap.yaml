@@ -88,3 +88,4 @@ data:
   VALKEY_PORT: "6379"
   VALKEY_DB: "0"
   VALKEY_KEY_PREFIX: pickpro:back
+  STRIPE_RETURN_URL: https://app.pickorp.ai/company?billing=success
