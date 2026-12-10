@@ -13,5 +13,6 @@ data:
         "cvExtractionTimeoutMs": 120000,
         "useMock": false,
         "devMode": true,
-        "environment": "DEV"
+        "environment": "DEV",
+        "stripePublishableKey": "pk_test_51UkA5hGhcmd2nVTbAOnwlCxBWh5AvRGZ3jO3Nche9E3d72TaGaEmLTb9XEQzZw9sbTg7ogBT93pS4eJdH7S2qrKl00M2OoloQB"
     }
