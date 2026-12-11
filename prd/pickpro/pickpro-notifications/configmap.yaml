@@ -38,7 +38,7 @@ data:
   SMTP_USE_TLS: "true"
   # false = no notification emails at all: in-app notifications kept, NATS
   # messages acked (no redelivery loop)
-  EMAIL_SENDING_ENABLED: "true"
+  EMAIL_SENDING_ENABLED: "false"
   APP_BASE_URL: https://app.pickorp.ai
   # Logto
   LOGTO_URL: http://logto.soludev.svc.cluster.local:3001
