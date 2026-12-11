@@ -25,7 +25,7 @@ spec:
               app.kubernetes.io/part-of: soludev-workload
       containers:
         - name: pickpro-api
-          image: kaiohz/pickpro:pickpro-back-ea17ceb4a6c010f6f4a19bc3be12db559f4cbb35
+          image: kaiohz/pickpro:pickpro-back-68f7630deda4302e0823de6626ccc43e6e72df07
           ports:
             - containerPort: 8000
           env:
