@@ -8,13 +8,13 @@ data:
   ALLOWED_TRANSCRIPT_DOMAINS: '["recall.ai"]'
   EMBEDDING_CLIENT: openai/text-embedding-3-large
   ENVIRONMENT: development
-  EXTRACTION_MODEL: z-ai/glm-5.3-flash:nitro
+  EXTRACTION_MODEL: z-ai/glm-5.3-flash
   MAX_WORKERS: "2"
   MINIO_HOST: rustfs-pickpro-dev-svc.pickpro-dev.svc.cluster.local:9000
   OPEN_ROUTER_API_URL: https://eu.openrouter.ai/api/v1
   OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT: "512"
   RECALL_AI_REGION: eu-central-1
-  SUMMARY_MODEL: anthropic/claude-haiku-4.5:nitro
+  SUMMARY_MODEL: anthropic/claude-haiku-4.5
   TEMPERATURE: "0.0"
   TRANSCRIPT_BUCKET: transcripts
   # KREUZBERG EXTRACTION
@@ -30,7 +30,7 @@ data:
   # OpenRouter moment dropped the CV forever (see indexing-api bounded retry).
   FORCE_OCR: "true"
   OCR_MODE: "vlm"
-  VLM_MODEL: google/gemini-2.5-flash-lite:nitro
+  VLM_MODEL: google/gemini-2.5-flash-lite
   VLM_TEMPERATURE: "0.0"
   VLM_TIMEOUT_SECS: "120"
   NATS_USER: "pickpro"

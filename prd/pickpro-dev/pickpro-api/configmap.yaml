@@ -6,21 +6,21 @@ metadata:
 data:
   ALLOWED_ORIGINS: '["https://pickpro.soludev.tech"]'
   DEV_MODE: "true"
-  CHAT_MODEL: z-ai/glm-5.3-flash:nitro
-  TITLE_MODEL: z-ai/glm-5.3-flash:nitro
+  CHAT_MODEL: z-ai/glm-5.3-flash
+  TITLE_MODEL: z-ai/glm-5.3-flash
   TITLE_REASONING_EFFORT: low
-  EXTRACT_MODEL: z-ai/glm-5.3-flash:nitro
+  EXTRACT_MODEL: z-ai/glm-5.3-flash
   EXTRACT_REASONING_EFFORT: low
-  GRADER_MODEL: z-ai/glm-5.3-flash:nitro
+  GRADER_MODEL: z-ai/glm-5.3-flash
   GRADER_REASONING_EFFORT: high
-  JOB_STRUCTURE_MODEL: z-ai/glm-5.3-flash:nitro
+  JOB_STRUCTURE_MODEL: z-ai/glm-5.3-flash
   JOB_STRUCTURE_REASONING_EFFORT: low
   PROJECT_SUMMARY_REASONING_EFFORT: low
-  STUDIO_MODEL: z-ai/glm-5.3-flash:nitro
+  STUDIO_MODEL: z-ai/glm-5.3-flash
   STUDIO_REASONING_EFFORT: "high"
   # Deep agent CV Studio : REQUIRED env (config.py fail-fast, l'API refuse
   # de booter sans — CrashLoopBackOff sinon au prochain deploiement d'image).
-  STUDIO_AGENT_MODEL: z-ai/glm-5.3-flash:nitro
+  STUDIO_AGENT_MODEL: z-ai/glm-5.3-flash
   STUDIO_AGENT_REASONING_EFFORT: high
   # Crawler studio : epingles pour parite avec le local
   # (defauts codes 16 / 6 / 200000).
@@ -31,7 +31,7 @@ data:
   # (sinon l'OTel cappe a 128 attributs et les spans LLM sont tronquees).
   CRAWL4AI_NO_CLOUD_NOTICE: "1"
   OTEL_SPAN_ATTRIBUTE_COUNT_LIMIT: "512"
-  DEEP_AGENT_MODEL: z-ai/glm-5.3-flash:nitro
+  DEEP_AGENT_MODEL: z-ai/glm-5.3-flash
   DEEP_AGENT_MAX_TOKENS: "16384"
   DEEP_AGENT_REASONING_EFFORT: high
   DEEP_AGENT_MAX_INPUT_TOKENS: "1310720"
@@ -39,13 +39,16 @@ data:
   DEEP_AGENT_SQL_BUDGET: "25"
   DEEP_AGENT_JOB_STRUCTURE_CACHE_MAX: "32"
   DEEP_AGENT_PUBLISH_VALIDATION_MAX_RETRIES: "2"
+  # SDK openai retry budget (defaut 1) : survit aux 429 OpenRouter
+  # provider-side (pool amont sature) sans tuer le run du deep agent.
+  LLM_CALL_MAX_RETRIES: "3"
   # SQL_DEBUG active l echo SQLAlchemy (chaque statement loggue) — utile
   # ponctuellement pour debugger, desactive par defaut car il ajoute des
   # centaines de ms par requete + alimente openobserve en continu.
   SQL_DEBUG: "False"
   # Search deep agent (issue #305 stream feature): REQUIRED env (the API
   # refuses to start without it) — same model family as the chat deep agent.
-  SEARCH_AGENT_MODEL: z-ai/glm-5.3-flash:nitro
+  SEARCH_AGENT_MODEL: z-ai/glm-5.3-flash
   SEARCH_AGENT_REASONING_EFFORT: low
   OPEN_ROUTER_API_URL: https://eu.openrouter.ai/api/v1
   MINIO_HOST: rustfs-pickpro-dev-svc.pickpro-dev.svc.cluster.local:9000
