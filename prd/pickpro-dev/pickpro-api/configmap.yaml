@@ -61,7 +61,7 @@ data:
   LOGTO_GOOGLE_CONNECTOR_ID: cfw668egqtdjweu6oxhxk
   LOGTO_M2M_APP_ID: pickpro-dev-m2m
   RECALL_AI_REGION: eu-central-1
-  RECALL_AI_BOT_NAME: PickPro-Dev
+  RECALL_AI_BOT_NAME: Pickorp-Dev
   JWT_AUDIENCE: pickpro-dev
   ENVIRONMENT: "development"
   ALLOWED_REDIRECT_URIS: '["https://pickpro.soludev.tech"]'
