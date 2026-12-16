@@ -28,10 +28,10 @@ Dernière mise à jour : 28 novembre 2026
                 │  ┌───────────────┐ ┌─────────────────────────────┐  │
                 │  │ STORAGE 10    │ │ STORAGE 30 (vmi3549084, .7) │  │
                 │  │ vmi3322106 .5 │ │ — TAINTED                   │  │
-                │  │ — TAINTED     │ │ logto, pgvector mutualisé   │  │
-                │  │ NATS (JS 20Gi)│ │ dev+composables, rustfs dev,│  │
-                │  │ (réservé      │ │ serveur NFS (openbao/OO/     │  │
-                │  │  backup)      │ │ sonarqube/ubby)              │  │
+                │  │ — TAINTED     │ │ logto, pgvector dev, rustfs │  │
+                │  │ NATS (JS 20Gi)│ │ dev, serveur NFS (openbao/  │  │
+                │  │ (réservé      │ │ OO/sonarqube/ubby)          │  │
+                │  │  backup)      │ │                             │  │
                 │  └───────────────┘ └─────────────────────────────┘  │
                 └─────────────────────────────────────────────────────┘
 ```
@@ -48,7 +48,7 @@ Dernière mise à jour : 28 novembre 2026
 | **vmi3794476** | **Cloud VPS Plus 6** — Agent k3s TAINTÉ (label `pg-pickpro`) | 77.216.136.150 | **100.64.0.8** | 6 / 12 GB / 300 GB NVMe (fio 75k IOPS 4K) | pgvector pickpro prod (PV local) |
 | **vmi3794485** | **Storage VPS 30** — Agent k3s TAINTÉ (label `storage30-b`) | 77.216.136.160 | **100.64.0.10** | 6 / 18 GB / 1 TB SSD (fio 16k IOPS) | rustfs-pickpro prod (PV local 50Gi) |
 | **vmi3794484** | **Storage VPS 30** — Agent k3s TAINTÉ (label `storage30-c`) | 77.216.136.159 | **100.64.0.11** | 6 / 18 GB / 1 TB SSD (fio 19k IOPS) | postgres-telemetry + rustfs-soludev (PV local) |
-| **vmi3549084** | **Storage VPS 30** — Agent k3s TAINTÉ (label `storage30`) | 164.68.123.88 | **100.64.0.7** | 6 / 8 GB | postgres logto, pgvector mutualisé dev+composables, rustfs-pickpro-dev, rustfs-composables (PV local) + serveur NFS |
+| **vmi3549084** | **Storage VPS 30** — Agent k3s TAINTÉ (label `storage30`) | 164.68.123.88 | **100.64.0.7** | 6 / 8 GB | postgres logto, pgvector dev, rustfs-pickpro-dev (PV local) + serveur NFS |
 | **vmi3322106** | **Storage VPS 10** — Agent k3s TAINTÉ (label `storage10`) | 37.60.225.137 | **100.64.0.5** | 2 / 4 GB | NATS (JetStream, PV local 20Gi) ; **réservé backup** |
 | *(hors cluster)* MacBook de Yohan | Client tailnet | — | **100.64.0.9** | — | kubectl, tests |
 
@@ -136,20 +136,13 @@ Dernière mise à jour : 28 novembre 2026
 | Workload | Image | Données (PV local, nodeAffinity) | Servi par |
 |---|---|---|---|
 | `postgres` (logto) | `postgres:17-alpine` | `/srv/nfs/soludev/postgres` | logto via pgbouncer (k8s:6432) |
-| `pgvector` mutualisé dev+composables | `kaiohz/pickpro:postgres-raganything-*` (postgres 17 + age/pg_textsearch/vector, `shared_preload_libraries=pg_textsearch`) | `/srv/nfs/pickpro-dev/pgvector` — bases `pickpro` + `raganything` | pickpro-dev (api, indexing, notifications) + composable-agents, raganything |
+| `pgvector` dev | `kaiohz/pickpro:postgres-raganything-*` (postgres 17 + age/pg_textsearch/vector, `shared_preload_libraries=pg_textsearch,pg_stat_statements`) | `/srv/nfs/pickpro-dev/pgvector` — base `pickpro` | pickpro-dev (api, indexing, notifications) |
 | `rustfs-pickpro-dev` (helm) | `rustfs/rustfs:1.0.6` | `/srv/nfs/pickpro-dev/rustfs` | pickpro-dev |
-| `rustfs-composables` (helm) | idem | `/srv/nfs/composables/rustfs` | composable-agents (MCP/docs), raganything (fichiers) |
 
-> 28 nov : **mutualisation postgres dev+composables** — l'instance pgvector
-> pickpro-dev absorbe la base `raganything` (l'ancienne instance postgres
-> composables est retirée ; **l'ancien répertoire disque
-> `/srv/nfs/composables/postgres` a été supprimé le 28 nov**, validation
-> user). Le rôle `raganything` est `BYPASSRLS` (il était
-> bootstrap superuser dans l'ancienne instance, bypassant les policies RLS).
-> Les secrets OpenBao `composables/{raganything,composable-agents}` pointent
-> désormais sur `pgvector.pickpro-dev.svc.cluster.local:5432`.
-> Budget 80/20 : logto 2Gi + pgvector mutualisé 2Gi/1000m + rustfs-dev 1Gi/1000m
-> + rustfs-composables 1Gi/1000m ≈ 5Gi/6.4 disponibles (NFS host dans les 20 %).
+> Instance pgvector dev : base `pickpro` uniquement (pickpro-dev api/indexing/notifications).
+> La plateforme composables et sa base `raganything` ont été supprimées du cluster.
+> Budget 80/20 storage30 : logto 2Gi + pgvector dev 2Gi/1000m + rustfs-dev 1Gi/1000m
+> (NFS host dans les 20 %).
 
 ### storage10 (100.64.0.10 = 100.64.0.5) — agent tainté
 
@@ -186,23 +179,21 @@ Server (hors k8s, docker Storage 30, mesh Tailscale only) :
 | `soludev` | **rustfs-soludev** (helm chart rustfs 1.0.6) | observabilité ; creds OpenBao `soludev/rustfs` |
 | `soludev` | **nats** (helm chart 2.14.6, node-pinned storage10), cloudflared ×2, headlamp | infra |
 | `pickpro` | pickpro-api ×2, indexing ×2, notifications, front, landing, oauth2-proxy, cloudflared ×2 | DB → `pgvector.pickpro:5432` (node pg-pickpro), RustFS → `rustfs-pickpro-svc:9000` (node storage30-b), NATS → `nats.soludev:4222` (node storage10) |
-| `pickpro-dev` | idem (replicas réduits) | DB → `pgvector.pickpro-dev:5432` (instance mutualisée avec composables), RustFS → `rustfs-pickpro-dev-svc:9000` |
-| `composables` | composable-agents, composable-ui, raganything, oauth2-proxy (helm), rustfs | DB → `pgvector.pickpro-dev:5432` (base `raganything`), RustFS → `rustfs-composables-svc:9000`, UI ingress `composables.soludev.tech` + agents `composables-agent.soludev.tech` + rag `raganything.soludev.tech` (forwardAuth oauth2-proxy) |
+| `pickpro-dev` | idem (replicas réduits) | DB → `pgvector.pickpro-dev:5432`, RustFS → `rustfs-pickpro-dev-svc:9000` |
 
 ## Flux GitOps
 
 - Repo : `SoluDevTech/flux` (push = flux sync en 1-2 min)
-- Kustomizations : `soludev`, `pickpro`, `pickpro-dev`, `cluster`,
-  `composables`
+- Kustomizations : `soludev`, `pickpro`, `pickpro-dev`, `cluster`
   (prune=true, interval 2 min, wait=true pour apps)
 - Helm-managed (install manuel via helm CLI, values versionnées dans
   `config/prd/*`) : openbao, sonarqube, openobserve, oauth2-proxy,
   nats (**pinner --version**), **rustfs-soludev, rustfs-pickpro,
-  rustfs-pickpro-dev, rustfs-composables** (chart `rustfs/rustfs`,
+  rustfs-pickpro-dev** (chart `rustfs/rustfs`,
   repo `https://charts.rustfs.com`, **toujours pinner --version**)
 - Manifests Flux raw : logto, pgbouncer, cloudflared, headlamp,
   postgres, postgres-telemetry, pgvector ×2 (prod sur pg-pickpro,
-  mutualisé sur storage30), PVs locaux v2 (`local-pickpro-pgvector-v2`,
+  dev sur storage30), PVs locaux v2 (`local-pickpro-pgvector-v2`,
   `local-pickpro-rustfs-v2`, `local-soludev-telemetry-postgres-v2`,
   `local-soludev-rustfs-v2`, `local-soludev-nats`), ExternalSecrets,
   configmaps consumers
@@ -217,9 +208,6 @@ Server (hors k8s, docker Storage 30, mesh Tailscale only) :
 | `pickpro-dev/rustfs` | creds root RustFS dev (`RUSTFS_ACCESS`/`RUSTFS_SECRET`) |
 | `soludev/rustfs` | creds root RustFS observabilité (`RUSTFS_ACCESS`/`RUSTFS_SECRET`) |
 | `soludev/nats` | password NATS (secret `nats-auth`, user `pickpro`) |
-| `composables/rustfs` | creds root RustFS composables (`RUSTFS_ACCESS`/`RUSTFS_SECRET`) |
-| `composables/{raganything,composable-agents}` | `DATABASE_URL` → `postgresql://raganything@pgvector.pickpro-dev.svc.cluster.local:5432/raganything` (mutualisation 28 nov) ; API keys OpenAI/Bricks inchangées |
-| `composables/{composable-ui,oauth2-proxy}` | inchangés |
 | `soludev/pgbouncer` | `@postgres.soludev.svc.cluster.local:5432` |
 | `soludev/logto` | pgbouncer.soludev.svc.cluster.local:6432 (inchangé) |
 | `soludev/openobserve` | `@postgres-telemetry.soludev...:5432` ; storage `rustfs-soludev-svc:9000` (creds via secret `rustfs-soludev`) ; clés `MINIO_*` obsolètes |
