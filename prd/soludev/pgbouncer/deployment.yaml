@@ -57,10 +57,10 @@ spec:
           resources:
             requests:
               memory: "64Mi"
-              cpu: "50m"
+              cpu: "100m"
             limits:
               memory: "256Mi"
-              cpu: "200m"
+              cpu: "1"
       dnsConfig:
         options:
           - name: ndots
