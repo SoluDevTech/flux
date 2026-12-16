@@ -30,7 +30,7 @@ spec:
               app.kubernetes.io/part-of: soludev-workload
       containers:
         - name: pickpro-landing
-          image: kaiohz/pickpro:pickpro-landing-6da3873cc5b910dc881dd07bc203ded5a35241ea
+          image: kaiohz/pickpro:pickpro-landing-7558165c811ab2f746ad57835b9c1d607227fd26
           ports:
             - containerPort: 80
           volumeMounts:
