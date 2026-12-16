@@ -51,7 +51,7 @@ spec:
             - "postgres"
             # pg_textsearch (BM25) requis par la base raganything (RAG composables)
             - "-c"
-            - "shared_preload_libraries=pg_textsearch"
+            - "shared_preload_libraries=pg_textsearch,pg_stat_statements"
             - "-c"
             - "shared_buffers=512MB"
             - "-c"
