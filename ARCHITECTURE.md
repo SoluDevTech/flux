@@ -91,7 +91,7 @@ Dernière mise à jour : 28 novembre 2026
 
 | Workload | Image | Données (PV local, nodeAffinity) | Servi par |
 |---|---|---|---|
-| `pgvector` pickpro | `pgvector/pgvector:0.8.0-pg17` | PV v2 `local-pickpro-pgvector-v2` 20Gi, `/srv/nfs/pickpro/pgvector` | pickpro prod (api, indexing, notifications) |
+| `pgvector` pickpro | `pgvector/pgvector:0.8.0-pg17` | PV v2 `local-pickpro-pgvector-v2` 20Gi, `/srv/nfs/pickpro/pgvector` | pickpro prod (api, indexing, notifications), connexions directes (`max_connections=400`) |
 
 > limits 9Gi/4800m (80 % du Plus 6 12 GB), tuning
 > `shared_buffers=2GB`, `effective_cache_size=6GB`, `maintenance_work_mem=1GB`.
@@ -178,7 +178,7 @@ Server (hors k8s, docker Storage 30, mesh Tailscale only) :
 | `soludev` | **sonarqube**, **openobserve** | DB → postgres-telemetry interne; openobserve S3 → rustfs-soludev interne (provider s3, path-style) |
 | `soludev` | **rustfs-soludev** (helm chart rustfs 1.0.6) | observabilité ; creds OpenBao `soludev/rustfs` |
 | `soludev` | **nats** (helm chart 2.14.6, node-pinned storage10), cloudflared ×2, headlamp | infra |
-| `pickpro` | pickpro-api ×2, indexing ×2, notifications, front, landing, oauth2-proxy, cloudflared ×2 | DB → `pgvector.pickpro:5432` (node pg-pickpro), RustFS → `rustfs-pickpro-svc:9000` (node storage30-b), NATS → `nats.soludev:4222` (node storage10) |
+| `pickpro` | pickpro-api ×8, indexing ×6, notifications, front, landing, oauth2-proxy, cloudflared ×2 | DB → `pgvector.pickpro:5432` en direct (node pg-pickpro, sans pgbouncer), RustFS → `rustfs-pickpro-svc:9000` (node storage30-b), NATS → `nats.soludev:4222` (node storage10) |
 | `pickpro-dev` | idem (replicas réduits) | DB → `pgvector.pickpro-dev:5432`, RustFS → `rustfs-pickpro-dev-svc:9000` |
 
 ## Flux GitOps
@@ -291,3 +291,12 @@ Server (hors k8s, docker Storage 30, mesh Tailscale only) :
     ancien bucket observability (~110 Go) sur storage10, anciens pgvector/
     rustfs pickpro prod sur storage30, ancienne instance postgres
     composables.
+- **16 déc** : **retrait de pgbouncer dans `pickpro` et `pickpro-dev`** :
+  les secrets `{api,indexing,notifications}` des deux environnements
+  pointent en direct sur `pgvector…:5432`. Budget de connexions prod
+  (sans pgbouncer) : api 8 × 30 + indexing 6 × 15 + notifications 15 =
+  345, d'où `max_connections=400` sur le pgvector prod (3 réservées à
+  l'administrateur, marge pour pg_dump, migrations et pods de
+  déploiement). ~195 connexions restent ouvertes au repos (160 pour la
+  seule api). Le pgbouncer de `soludev` (devant logto) est sans rapport
+  et reste en place.
