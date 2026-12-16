@@ -49,6 +49,8 @@ spec:
             - "-c"
             - "maintenance_work_mem=1GB"
             - "-c"
+            - "max_connections=400"
+            - "-c"
             - "tcp_keepalives_idle=30"
             - "-c"
             - "tcp_keepalives_interval=10"
