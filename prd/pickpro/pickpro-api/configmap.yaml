@@ -95,3 +95,17 @@ data:
   STRIPE_CREDIT_PACK_PRICE_ID: price_1UkbL3Ghcmd2nVTbh1FgehhU
   STRIPE_INTERVIEW_PACK_PRICE_IDS: '{"essentiel": "price_1Ukx6dGhcmd2nVTbkyrnNYFC", "pro": "price_1Ukx6fGhcmd2nVTbWrApSdyj", "scale": "price_1Ukx6hGhcmd2nVTbBB0ykcsE"}'
   STRIPE_RETURN_URL: https://app.pickorp.ai/company?billing=success
+  # Sourcing / outsourcing (feat add-treg-outsourcing) : valeurs alignees
+  # sur le stack local (soludev-compose-apps/pickpro/.env.pickpro-back).
+  SOURCING_MIN_COMPLETE_PROFILES: "5"
+  SOURCING_MAX_CANDIDATES: "10"
+  OUTSOURCING_AGENT_MODEL: z-ai/glm-5.3-flash
+  OUTSOURCING_TOOL_CALL_BUDGET: "60"
+  TREG_URL: https://treg.to
+  # Billing : meme cle test que le front (pickorp.ai) en attendant le passage pk_live.
+  STRIPE_API_VERSION: 2026-03-25.dahlia
+  STRIPE_PUBLISHABLE_KEY: pk_test_51UkA5hGhcmd2nVTbAOnwlCxBWh5AvRGZ3jO3Nche9E3d72TaGaEmLTb9XEQzZw9sbTg7ogBT93pS4eJdH7S2qrKl00M2OoloQB
+  # Infra / cache / NATS — epinglés pour parite avec le local.
+  MINIO_POOL_SIZE: "32"
+  CACHE_TTL_BILLING_PRICES: "43200"
+  NATS_MAX_CONCURRENT: "5"
