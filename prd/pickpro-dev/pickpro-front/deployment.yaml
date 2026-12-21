@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: pickpro-front
-          image: kaiohz/pickpro:pickpro-front-e06a8889748d23638d3426fad0cdaa6dc1b5489f
+          image: kaiohz/pickpro:pickpro-front-f0b282ec4965da08c790ba05e088f51d61a90ae0
           ports:
             - containerPort: 80
           volumeMounts:
