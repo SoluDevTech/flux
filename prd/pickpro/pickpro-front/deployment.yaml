@@ -30,7 +30,7 @@ spec:
               app.kubernetes.io/part-of: soludev-workload
       containers:
         - name: pickpro-front
-          image: kaiohz/pickpro:pickpro-front-67ac199d9aa3cff1858ccfe81371ea5ebe268b9d
+          image: kaiohz/pickpro:pickpro-front-632bc265de96ddeb7197c9fc586f3d31e9bbae77
           ports:
             - containerPort: 80
           volumeMounts:
