@@ -1,4 +1,34 @@
 server:
+  # Storage migrated from file (NFS) to raft (local-path PVC openbao-raft) on
+  # 25 Nov 2026 via `bao operator migrate` (2.6.6): OpenBao 2.7 REMOVED the
+  # file backend entirely ("unknown storage type file"). Raft requires a local
+  # disk (bolt/mmap must not sit on NFS). Data was copied offline (sealed
+  # source, encrypted payloads — no unseal needed for the migration).
+  # The old NFS file data (PVC data-openbao-0) is kept as a rollback backup.
+  standalone:
+    config: |
+      ui = true
+
+      listener "tcp" {
+        tls_disable = 1
+        address = "[::]:8200"
+        cluster_address = "[::]:8201"
+      }
+
+      storage "raft" {
+        path = "/openbao/raft"
+        node_id = "openbao-0"
+      }
+
+      cluster_addr = "http://openbao.soludev.svc.cluster.local:8201"
+  # Extra volume: raft storage on local-path PVC (provisioned on vmi3322099)
+  volumes:
+    - name: raft-storage
+      persistentVolumeClaim:
+        claimName: openbao-raft
+  volumeMounts:
+    - name: raft-storage
+      mountPath: /openbao/raft
   # Utiliser le service account avec permissions TokenReview
   serviceAccount:
     create: false
@@ -21,9 +51,7 @@ server:
   # Avoid recursive chown on NFS volumes (263k+ files)
   securityContext:
     fsGroupChangePolicy: "OnRootMismatch"
-  # Configuration du stockage NFS
+  # Legacy NFS storage (file backend) — disabled since the raft migration.
+  # PVC data-openbao-0 is kept as a rollback backup (re-enable to use it).
   dataStorage:
-    enabled: true
-    size: 5Gi
-    storageClass: nfs-soludev-openbao
-    accessMode: ReadWriteMany
+    enabled: false

@@ -61,3 +61,6 @@ data:
   # référentiel job_names/industries — pipeline 4 chemins + retry forcé).
   # Lu au démarrage : un changement de valeur exige un restart du déploiement.
   REFERENTIAL_FUZZY_THRESHOLD: "80"
+  # GO Feature Flag relay proxy (in-cluster). GOFF_API_KEY is NOT here: it is
+  # injected via the existing openbao ExternalSecret + envFrom secretRef.
+  GOFF_ENDPOINT: http://pickpro-goff-svc.pickpro-dev.svc.cluster.local:1031

@@ -119,3 +119,6 @@ data:
   MINIO_POOL_SIZE: "32"
   CACHE_TTL_BILLING_PRICES: "43200"
   NATS_MAX_CONCURRENT: "5"
+  # GO Feature Flag relay proxy (in-cluster). GOFF_API_KEY is NOT here: it is
+  # injected via the existing openbao ExternalSecret + envFrom secretRef.
+  GOFF_ENDPOINT: http://pickpro-goff-svc.pickpro-dev.svc.cluster.local:1031
