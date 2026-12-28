@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pickpro-goff
+  namespace: pickpro-dev
+  labels:
+    app: pickpro-goff
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pickpro-goff
+  template:
+    metadata:
+      labels:
+        app: pickpro-goff
+        app.kubernetes.io/part-of: soludev-workload
+    spec:
+      serviceAccountName: pickpro-goff
+      containers:
+        - name: pickpro-goff
+          image: gofeatureflag/go-feature-flag:v1.60.0
+          args:
+            - --config=/goff/goff-proxy.yaml
+          ports:
+            - containerPort: 1031
+          envFrom:
+            - secretRef:
+                name: pickpro-goff-secret
+          volumeMounts:
+            - name: goff-config
+              mountPath: /goff
+              readOnly: true
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 1031
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 1031
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
+      volumes:
+        - name: goff-config
+          configMap:
+            name: pickpro-goff-config
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
+      imagePullSecrets:
+        - name: pickpro-docker-secret

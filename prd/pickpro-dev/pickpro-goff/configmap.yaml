@@ -1,0 +1,70 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pickpro-goff-config
+  namespace: pickpro-dev
+data:
+  goff-proxy.yaml: |
+    retrievers:
+      - kind: configmap
+        namespace: pickpro-dev
+        configmap: pickpro-feature-flags
+        key: flags.yaml
+    pollingInterval: 5000
+    logLevel: info
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pickpro-feature-flags
+  namespace: pickpro-dev
+data:
+  flags.yaml: |
+    match-score-agent:
+      variations:
+        enabled: true
+        disabled: false
+      defaultRule:
+        variation: enabled
+    treg-outsourcing:
+      variations:
+        enabled: true
+        disabled: false
+      defaultRule:
+        variation: enabled
+    mass-import:
+      variations:
+        enabled: true
+        disabled: false
+      defaultRule:
+        variation: enabled
+    unit-import:
+      variations:
+        enabled: true
+        disabled: false
+      defaultRule:
+        variation: enabled
+    recall-ai-bot:
+      variations:
+        enabled: true
+        disabled: false
+      defaultRule:
+        variation: enabled
+    search-agent:
+      variations:
+        enabled: true
+        disabled: false
+      defaultRule:
+        variation: enabled
+    notifications-email:
+      variations:
+        enabled: true
+        disabled: false
+      defaultRule:
+        variation: enabled
+    notifications-in-app:
+      variations:
+        enabled: true
+        disabled: false
+      defaultRule:
+        variation: enabled

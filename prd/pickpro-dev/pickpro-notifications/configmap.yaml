@@ -43,3 +43,6 @@ data:
   # Logto
   LOGTO_URL: http://logto.soludev.svc.cluster.local:3001
   LOGTO_M2M_APP_ID: pickpro-dev-m2m
+  # GO Feature Flag relay proxy (in-cluster). GOFF_API_KEY is NOT here: it is
+  # injected via the existing openbao ExternalSecret + envFrom secretRef.
+  GOFF_ENDPOINT: http://pickpro-goff-svc.pickpro-dev.svc.cluster.local:1031
