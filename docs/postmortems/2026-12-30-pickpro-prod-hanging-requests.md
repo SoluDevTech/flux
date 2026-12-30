@@ -98,6 +98,12 @@ Checks after the changes: all 8 API pods show fresh connections with none in
 retransmission; `https://api.pickorp.ai/pickpro/rest/v1/health` answers 401 (expected
 without a session) in 0.13–0.34 s and `https://app.pickorp.ai/config.json` answers 200.
 
+Authenticated user traffic after the pod recreation (12:40:20–12:41:21 UTC): 51 requests
+(`/profiles`, `/chat/threads`, `/projects`, `/notifications`, ...), all with status 200,
+slowest one 2459 ms, none above 5 s. They were served by pods on `vmi3322098` (20 requests,
+up to 2459 ms) and `vmi3549081` (31 requests, up to 382 ms). No request landed on a pod of
+`vmi3322099` or `vmi3322100` during that window.
+
 ## Runbook: requests hang after a network or node event
 
 1. Compare request durations per pod: `kubectl logs -n pickpro deploy/pickpro-api --all-pods=true --since=2h | grep 'duration='`.
