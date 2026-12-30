@@ -28,6 +28,11 @@ network-level event that invalidated those connections was not identified.
 | ~12:13 | Socket inspection of pod `gjdlf` (`vmi3322099`): one connection to `pgvector:5432` is in endless TCP retransmission. A connection opened from the same pod to `pgvector` and `valkey` by ClusterIP exchanges data in under 1 ms. |
 | 12:14–12:25 | Pods holding the old connections are recreated: 8 `pickpro-api`, 6 `pickpro-indexing-api`, `pickpro-notifications`, 2 `cloudflared`. |
 | 12:37 | `oauth2-proxy` upgraded from 1 to 2 replicas on two different nodes (Helm revision 6). |
+| 12:40:20–12:41:21 | Authenticated traffic is served normally again: 51 requests, all status 200, slowest 2459 ms. |
+| 12:41:50 | Node `vmi3322099` reboots (second maintenance wave). All its containers restart. |
+| 12:42:21 | The only `logto` pod runs on `vmi3322099`. The `oidc/token` endpoint answers 503, so the refresh of an existing session fails and `oauth2-proxy` deletes that session. The user sees "unauthorized" on every page until a new login. |
+| 12:43:44 | Node `vmi3322099` is Ready again. `logto` answers 200 on `/oidc/jwks` at 12:49. |
+| 12:43:58 | `openbao-0` (on the same node) restarts and comes back **sealed** (shamir seal, 5 shares). It stays sealed until an operator unseals it. |
 
 ## Evidence
 
@@ -122,6 +127,12 @@ up to 2459 ms) and `vmi3549081` (31 requests, up to 382 ms). No request landed o
 
 ## Follow-ups
 
+- **Unseal `openbao-0`** after the reboot of `vmi3322099` (manual, with the key holders).
+  While it is sealed, ExternalSecrets cannot refresh and new secrets cannot be read;
+  running pods are not affected.
+- **`logto` on more than one replica.** It is the single sign-on for pickpro and runs on one
+  pod with no data volume. When its node reboots, every session refresh fails with a 503
+  and `oauth2-proxy` drops the session, which logs users out.
 - **Detect dead connections in the application** (`pickpro-back`, outside this repository).
   This is the fix that would turn a 15 minute hang into a short retry: a short timeout and
   a retry on a fresh connection for database, Valkey, NATS, Logto, RustFS and indexing
