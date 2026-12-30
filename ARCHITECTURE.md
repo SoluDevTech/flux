@@ -300,3 +300,16 @@ Server (hors k8s, docker Storage 30, mesh Tailscale only) :
   déploiement). ~195 connexions restent ouvertes au repos (160 pour la
   seule api). Le pgbouncer de `soludev` (devant logto) est sans rapport
   et reste en place.
+- **30 déc** : **pickpro prod — requests hanging for ~15 minutes**
+  (`docs/postmortems/2026-12-30-pickpro-prod-hanging-requests.md`). After a
+  short Tailscale mesh outage (11:13–11:18 UTC, no node reboot), the
+  established TCP connections of 5 of the 8 `pickpro-api` pods stopped
+  delivering data: each request waited ~924 s (kernel `tcp_retries2`) on a
+  dead connection before succeeding on a new one. Pods holding old
+  connections were recreated (api, indexing, notifications, cloudflared).
+  Changes: `oauth2-proxy` ×2 (Helm revision 6), `pickpro-front` ×2 with
+  3 s probe timeout, `wait-for-database` init container on api, indexing
+  and notifications. Lesson: after a mesh event, recreate the pods on the
+  affected nodes (`kubectl delete pod`, in waves) — `kubectl rollout
+  restart` is reverted by Flux mid-rollout. Open: the trigger that
+  invalidated those connections; Traefik still runs on one replica.
