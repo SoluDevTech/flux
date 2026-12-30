@@ -23,6 +23,29 @@ spec:
           labelSelector:
             matchLabels:
               app.kubernetes.io/part-of: soludev-workload
+      initContainers:
+        - name: wait-for-database
+          image: kaiohz/pickpro:pickpro-back-368732beb447fbccfe345eeb51d1f31275e45fa1
+          command:
+            - python
+            - -c
+            - |
+              import os
+              import socket
+              import time
+              from urllib.parse import urlsplit
+
+              database = urlsplit(os.environ["DATABASE_URL"])
+
+              while True:
+                  try:
+                      socket.create_connection((database.hostname, database.port or 5432), timeout=3).close()
+                      break
+                  except OSError:
+                      time.sleep(2)
+          envFrom:
+            - secretRef:
+                name: pickpro-api-secret
       containers:
         - name: pickpro-api
           image: kaiohz/pickpro:pickpro-back-368732beb447fbccfe345eeb51d1f31275e45fa1
